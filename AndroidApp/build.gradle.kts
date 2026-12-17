@@ -98,7 +98,7 @@ val stageSpeechJni by tasks.registering(Sync::class) {
         includeEmptyDirs = false
         eachFile { path = path.removePrefix("jni/") }
     }
-into(lay    out.buildDirectory.dir("generated/speechJni"))
+    into(layout.buildDirectory.dir("generated/speechJni"))
 }
 
 val stagedVoiceFolders = listOf("VoiceData", "SAPI4Voices", "AnnaVoice", "OneCoreVoice", "NeuralVoices")
