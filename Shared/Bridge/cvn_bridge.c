@@ -1,9 +1,9 @@
 /* ClassicVoices neural bridge (Jenny, Aria, Guy; Sonia, Ryan; Neerja, Prabhat; and the Azure packs Jane and Sara) -
  * see cvn_bridge.h.
  *
- * The engine is Microsoft's Speech SDK (1.33 on Apple platforms, 1.50 on Android) with its embedded (offline) TTS
- * extension and ONNX runtime, as three shared libraries (dylibs there, .so's here) that are dlopen'ed at run time - the
- * core one loads the other two from its own folder. Only its C API is used, through function pointers; the few types and
+ * The engine uses Microsoft's embedded Speech SDK (1.33 on Apple platforms, Android version in
+ * AndroidApp/build.gradle.kts). The core, offline TTS and ONNX libraries load at runtime via dlopen.
+ * Only the C API is used, through function pointers. The few types and
  * ids it needs are declared here (from the SDK's C headers: speechapi_c_common.h, _property_bag.h, _audio_stream.h), so
  * no SDK header is vendored.
  *
