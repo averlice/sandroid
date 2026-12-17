@@ -69,12 +69,13 @@ android {
 }
 
 val embeddedSpeechSdk by configurations.creating
-// Preserve locally supplied SDKs; otherwise use the version required by the latest bridge.
-val embeddedSpeechVersion = providers.gradleProperty("embeddedSpeechVersion").orNull
-    ?: if (rootProject.file("NeuralSDK/android").isDirectory) null else "1.50.0"
+// Older ARM64 runtimes can select an unsupported SME2 kernel during synthesis.
+// Require explicit opt-in so a stale NeuralSDK/android cannot undo the upgrade.
+val embeddedSpeechVersion = providers.gradleProperty("embeddedSpeechVersion").getOrElse("1.53.1")
+val useLocalSpeechSdk = embeddedSpeechVersion == "local"
 dependencies {
     // Only extract native offline TTS libraries; the Java/cloud SDK is not used.
-    if (embeddedSpeechVersion != null) {
+    if (!useLocalSpeechSdk) {
         add(embeddedSpeechSdk.name, "com.microsoft.cognitiveservices.speech:client-sdk-embedded:$embeddedSpeechVersion@aar")
     }
 }
@@ -82,8 +83,10 @@ val stageSpeechJni by tasks.registering(Sync::class) {
     val libraries = listOf("core", "extension.embedded.tts", "extension.embedded.tts.runtime", "extension.onnxruntime")
     inputs.property("libraries", libraries)
     inputs.property("abis", selectedAbis)
-    if (embeddedSpeechVersion == null) {
-        from(rootProject.file("NeuralSDK/android")) {
+    if (useLocalSpeechSdk) {
+        val localSdk = rootProject.file("NeuralSDK/android")
+        require(localSdk.isDirectory) { "Local Speech SDK requested but $localSdk is missing." }
+        from(localSdk) {
             include(selectedAbis.map { "$it/*.so" })
         }
     } else from({ zipTree(embeddedSpeechSdk.singleFile) }) {
@@ -95,7 +98,7 @@ val stageSpeechJni by tasks.registering(Sync::class) {
         includeEmptyDirs = false
         eachFile { path = path.removePrefix("jni/") }
     }
-    into(layout.buildDirectory.dir("generated/speechJni"))
+into(lay    out.buildDirectory.dir("generated/speechJni"))
 }
 
 val stagedVoiceFolders = listOf("VoiceData", "SAPI4Voices", "AnnaVoice", "OneCoreVoice", "NeuralVoices")
