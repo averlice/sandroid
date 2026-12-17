@@ -135,8 +135,10 @@ class NaturalVoiceInstrumentation : Instrumentation() {
     private fun testSystemService() {
         val initialized = CountDownLatch(1)
         var initCode = TextToSpeech.ERROR
+        val prefs = DeviceStorage.prefs(targetContext, "settings")
+        val savedVoice = prefs.getString("voice", null)
         val tts = TextToSpeech(targetContext, { code -> initCode = code; initialized.countDown() },
-            "com.quinton.sandroid")
+            targetContext.packageName)
         val wav = File(targetContext.cacheDir, "natural-service-test.wav")
         try {
             check(initialized.await(30, TimeUnit.SECONDS) && initCode == TextToSpeech.SUCCESS) { "TTS service initialization failed" }
@@ -145,7 +147,11 @@ class NaturalVoiceInstrumentation : Instrumentation() {
                 it.engine == Engine.NEURAL && VoiceAssets.isAvailable(targetContext, it)
             }.map { it.name }.toSet()
             check(voices.map { it.name }.toSet() == expected && voices.none { it.isNetworkConnectionRequired }) { "Natural voices not registered as offline" }
-            check(tts.setVoice(voices.first()) == TextToSpeech.SUCCESS)
+            // Exercise the ARM64 crash case through Android TTS when Sara is staged.
+            val voice = voices.firstOrNull { it.name == "Sara (Natural)" } ?: voices.first()
+            // The engine gives the settings selection priority over the client's request.
+            prefs.edit().remove("voice").apply()
+            check(tts.setVoice(voice) == TextToSpeech.SUCCESS)
             val done = CountDownLatch(1)
             var failed = false
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -156,8 +162,9 @@ class NaturalVoiceInstrumentation : Instrumentation() {
             check(tts.synthesizeToFile("Hello from Android's text to speech service.", Bundle(), wav, "natural-smoke") == TextToSpeech.SUCCESS)
             check(done.await(30, TimeUnit.SECONDS) && !failed && wav.length() > 44) { "TTS service did not produce a WAV" }
             check(wav.inputStream().use { String(it.readNBytes(4), Charsets.US_ASCII) } == "RIFF")
-            sendStatus(0, Bundle().apply { putString("stream", "Android TTS service: ${voices.size} offline voices registered; synthesized WAV (${wav.length()} bytes)\n") })
+            sendStatus(0, Bundle().apply { putString("stream", "Android TTS service: ${voices.size} offline voices registered; ${voice.name} synthesized WAV (${wav.length()} bytes)\n") })
         } finally {
+            prefs.edit().putString("voice", savedVoice).apply()
             tts.shutdown()
             wav.delete()
         }

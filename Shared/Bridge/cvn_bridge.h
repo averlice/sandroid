@@ -1,6 +1,6 @@
 /* ClassicVoices neural bridge: Jenny, Aria and Guy (en-US), Sonia and Ryan (en-GB), Neerja and Prabhat (en-IN) - the Windows 11 Narrator "natural"
  * voices - plus the Azure embedded packs Jane and Sara (en-US), on Microsoft's own embedded (offline) Speech SDK
- * engine (1.33 on Apple platforms, 1.50 on Android; the three shared libraries in NeuralSDK/, loaded at run time with
+ * engine (shared libraries loaded at run time with
  * dlopen, nothing of the SDK linked at build time) - behind the same shape as cv_bridge.h / cvo_bridge.h, so the Apple
  * extension and the Android service drive every engine alike:
  *   - the same text sanitizer (cv_sanitize_alloc), then the text XML-escaped inside SSML <prosody rate pitch> (markup in
