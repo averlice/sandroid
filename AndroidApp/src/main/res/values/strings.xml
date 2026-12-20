@@ -9,7 +9,9 @@
     <string name="engine_sapi4">SAPI 4</string>
     <string name="engine_truvoice">TruVoice</string>
     <string name="engine_onecore">OneCore</string>
+    <string name="engine_speechplatform">Speech Platform 11</string>
     <string name="engine_neural">Natural voices</string>
+    <string name="engine_flite">Flite</string>
     <string name="label_speed">Speed: %1$d%%</string>
     <string name="label_pitch">Pitch: %1$+d semitones</string>
     <string name="volume_control">Speech volume</string>
@@ -22,6 +24,20 @@
     <string name="diagnostics_copied">Diagnostics copied. Paste them into your bug report.</string>
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
+
+    <string name="section_updates">Updates</string>
+    <string name="update_current">Version %1$s</string>
+    <string name="action_check_updates">Check for updates</string>
+    <string name="action_install_update">Download and install %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_none">You have the latest version.</string>
+    <string name="update_available">Update %1$s is ready (%2$s). Tap the button to download and install it.</string>
+    <string name="update_downloading">Downloading update… %1$d%%</string>
+    <string name="update_install_ready">Update verified. Follow the system prompt to install it.</string>
+    <string name="update_permission">Allow Sandroid to install apps, then tap the button again.</string>
+    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_installed">Update installed.</string>
+    <string name="update_install_failed">Update install failed</string>
 
     <string name="preview_hint">Sandroid will speak with %1$s.</string>
     <string name="preview_preparing">Preparing…</string>

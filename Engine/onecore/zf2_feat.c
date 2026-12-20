@@ -33,7 +33,8 @@ enum {
     P_BwPosInWord = 0x0a, P_FwPosInPhrase = 0x0d, P_BwPosInPhrase = 0x0e, P_FwPosInSentence = 0x11,
     P_BwPosInSentence = 0x12, P_Stress = 0x15, P_Accent = 0x16, P_POS = 0x17, P_POSTaggerPOS = 0x18,
     P_ToBIFinalBoundaryTone = 0x19, P_BreakIndex = 0x2a, P_SentenceType = 0x2e, P_FwPosInYesNoQuestion = 0x2f,
-    P_BwPosInYesNoQuestion = 0x30, P_Emphasis = 0x4c, P_ToBIAccent = 0x4f, P_SentenceEmotion = 0x54, P_Tone = 0x29
+    P_BwPosInYesNoQuestion = 0x30, P_Emphasis = 0x4c, P_ToBIAccent = 0x4f, P_SentenceEmotion = 0x54, P_Tone = 0x29,
+    P_FwPosInIntonationPhrase = 0x60, P_BwPosInIntonationPhrase = 0x61, P_VowelLength = 0x62
 };
 static const struct { const char *name; int id; } PROP[] = {
     {"PhoneIdentity", P_PhoneIdentity}, {"PhoneNumber", P_PhoneNumber}, {"SyllableNumber", P_SyllableNumber},
@@ -45,7 +46,9 @@ static const struct { const char *name; int id; } PROP[] = {
     {"POSTaggerPOS", P_POSTaggerPOS}, {"ToBIFinalBoundaryTone", P_ToBIFinalBoundaryTone},
     {"BreakIndex", P_BreakIndex}, {"SentenceType", P_SentenceType}, {"FwPosInYesNoQuestion", P_FwPosInYesNoQuestion},
     {"BwPosInYesNoQuestion", P_BwPosInYesNoQuestion}, {"Emphasis", P_Emphasis}, {"ToBIAccent", P_ToBIAccent},
-    {"SentenceEmotion", P_SentenceEmotion}, {"Tone", P_Tone}};
+    {"SentenceEmotion", P_SentenceEmotion}, {"Tone", P_Tone},
+    {"FwPosInIntonationPhrase", P_FwPosInIntonationPhrase}, {"BwPosInIntonationPhrase", P_BwPosInIntonationPhrase},
+    {"VowelLength", P_VowelLength}};
 
 typedef struct { int level, i; } Node; /* i = -1: none */
 
@@ -179,6 +182,56 @@ static int rw_between(const Z2Sent *s, int a, int b)
     return n;
 }
 
+/* number of rw words / syllables in the non-break phrases of an intonation phrase, only words before (fwd) or after
+ * (bwd) the given word index */
+static int ip_words(const Z2Sent *s, int ip, int wi, int bwd)
+{
+    int k, j, n = 0;
+    if (ip < 0 || ip >= s->nip) return 0;
+    for (k = s->ip[ip].ph0; k <= s->ip[ip].ph1 && k < s->nph; k++) {
+        if (z2_phrase_is_break(s, k)) continue;
+        for (j = s->ph[k].w0; j <= s->ph[k].w1 && j < s->nw; j++) {
+            if (!z2_is_rw(&s->w[j])) continue;
+            if (bwd ? (j >= wi) : (j <= wi)) { n++; if (bwd) { } }
+        }
+    }
+    return n;
+}
+static int ip_syllables(const Z2Sent *s, int ip, int wi, int bwd)
+{
+    int k, j, n = 0;
+    if (ip < 0 || ip >= s->nip) return 0;
+    for (k = s->ip[ip].ph0; k <= s->ip[ip].ph1 && k < s->nph; k++) {
+        if (z2_phrase_is_break(s, k)) continue;
+        for (j = s->ph[k].w0; j <= s->ph[k].w1 && j < s->nw; j++) {
+            if (!z2_is_rw(&s->w[j])) continue;
+            if (bwd ? (j >= wi) : (j <= wi)) n += s->w[j].ns;
+        }
+    }
+    return n;
+}
+static int is_diphthong(const char *nm)
+{
+    return !strcmp(nm, "AW") || !strcmp(nm, "AY") || !strcmp(nm, "EY") || !strcmp(nm, "OW") || !strcmp(nm, "OY");
+}
+static int word_vowel_length(const Z2Sent *s, int wi)
+{
+    const Z2W *w = &s->w[wi];
+    int k, j, n = 0;
+    if (!s->v) return 0;
+    for (k = w->s0; k >= 0 && k < w->s0 + w->ns && k < s->ns; k++) {
+        const Z2S *y = &s->s[k];
+        for (j = 0; j < y->np; j++) {
+            int id = s->p[y->p0 + j].id;
+            if (id >= 0 && id < Z2_PS_MAX && (s->v->ps.flags[id] & 1)) {
+                n++;
+                if (is_diphthong(s->v->ps.name[id])) n++;
+            }
+        }
+    }
+    return n;
+}
+
 static int get_phone(const Z2Sent *s, int i, int prop, zf2_value *v)
 {
     const Z2P *p = &s->p[i];
@@ -244,6 +297,8 @@ static int get_word(const Z2Sent *s, int i, int prop, zf2_value *v)
         switch (prop) {
         case P_POS: case P_SyllableNumber: case P_FwPosInPhrase: case P_BwPosInPhrase: case P_FwPosInYesNoQuestion:
         case P_BwPosInYesNoQuestion: case P_BreakIndex: case P_POSTaggerPOS: case P_Emphasis: case P_ToBIFinalBoundaryTone:
+        case P_FwPosInIntonationPhrase: case P_BwPosInIntonationPhrase: case P_VowelLength: case P_FwPosInSentence:
+        case P_BwPosInSentence:
             return NUL(v);
         }
         return -1;
@@ -261,6 +316,14 @@ static int get_word(const Z2Sent *s, int i, int prop, zf2_value *v)
     case P_BwPosInPhrase:
         if (w->phrase < 0) return -1;
         return INT(v, rw_between(s, i, s->ph[w->phrase].w1));
+    case P_FwPosInIntonationPhrase: case P_BwPosInIntonationPhrase: {
+        int ip = w->phrase >= 0 ? s->ph[w->phrase].ip : -1;
+        if (ip < 0) return -1;
+        return INT(v, ip_words(s, ip, i, prop == P_BwPosInIntonationPhrase));
+    }
+    case P_FwPosInSentence: return INT(v, rw_between(s, 0, i));
+    case P_BwPosInSentence: return INT(v, rw_between(s, i, s->nw - 1));
+    case P_VowelLength: return INT(v, word_vowel_length(s, i));
     case P_FwPosInYesNoQuestion: case P_BwPosInYesNoQuestion: {
         int ph = w->phrase, pos;
         v->kind = -1; v->value = -1;
@@ -292,7 +355,7 @@ static int get_phrase(const Z2Sent *s, int i, int prop, zf2_value *v)
     if (z2_phrase_is_break(s, i)) {
         switch (prop) {
         case P_SyllableNumber: case P_WordNumber: case P_FwPosInSentence: case P_BwPosInSentence:
-        case P_ToBIFinalBoundaryTone: return NUL(v);
+        case P_ToBIFinalBoundaryTone: case P_FwPosInIntonationPhrase: case P_BwPosInIntonationPhrase: return NUL(v);
         }
         return -1;
     }
@@ -306,6 +369,53 @@ static int get_phrase(const Z2Sent *s, int i, int prop, zf2_value *v)
         if (s->last_ip < 0) return -1;
         return INT(v, nonbreak_phrases_between(s, i, s->ip[s->last_ip].ph1));
     case P_ToBIFinalBoundaryTone: return ENU(v, z2_is_rw(&s->w[p->w1]) ? s->w[p->w1].tone : 0);
+    case P_FwPosInIntonationPhrase: case P_BwPosInIntonationPhrase: {
+        int k, n = 0;
+        if (p->ip < 0 || p->ip >= s->nip) return -1;
+        if (prop == P_FwPosInIntonationPhrase) { for (k = s->ip[p->ip].ph0; k <= i; k++) if (!z2_phrase_is_break(s, k)) n++; }
+        else { for (k = i; k <= s->ip[p->ip].ph1 && k < s->nph; k++) if (!z2_phrase_is_break(s, k)) n++; }
+        return INT(v, n);
+    }
+    }
+    return -1;
+}
+static int get_ip(const Z2Sent *s, int i, int prop, zf2_value *v)
+{
+    const Z2IP *p = &s->ip[i];
+    int k, n = 0;
+    if (z2_ip_is_break(s, i)) {
+        switch (prop) {
+        case P_PhraseNumber: case P_WordNumber: case P_SyllableNumber: case P_ToBIFinalBoundaryTone:
+        case P_FwPosInSentence: case P_BwPosInSentence: return NUL(v);
+        }
+        return -1;
+    }
+    switch (prop) {
+    case P_PhraseNumber:
+        for (k = p->ph0; k <= p->ph1 && k < s->nph; k++) if (!z2_phrase_is_break(s, k)) n++;
+        return INT(v, n);
+    case P_WordNumber:
+        for (k = p->ph0; k <= p->ph1 && k < s->nph; k++) if (!z2_phrase_is_break(s, k))
+            n += rw_between(s, s->ph[k].w0, s->ph[k].w1);
+        return INT(v, n);
+    case P_SyllableNumber:
+        for (k = p->ph0; k <= p->ph1 && k < s->nph; k++) if (!z2_phrase_is_break(s, k)) n += phrase_syls(s, k);
+        return INT(v, n);
+    case P_ToBIFinalBoundaryTone: {
+        int w = -1;
+        for (k = p->ph1; k >= p->ph0; k--) if (!z2_phrase_is_break(s, k)) {
+            int j;
+            for (j = s->ph[k].w1; j >= s->ph[k].w0; j--) if (z2_is_rw(&s->w[j])) { w = j; break; }
+            if (w >= 0) break;
+        }
+        return ENU(v, w >= 0 ? s->w[w].tone : 0);
+    }
+    case P_FwPosInSentence:
+        for (k = 0; k <= i; k++) if (!z2_ip_is_break(s, k)) n++;
+        return INT(v, n);
+    case P_BwPosInSentence:
+        for (k = i; k < s->nip; k++) if (!z2_ip_is_break(s, k)) n++;
+        return INT(v, n);
     }
     return -1;
 }
@@ -322,6 +432,9 @@ static int get_sent(const Z2Sent *s, int prop, zf2_value *v)
     case P_PhraseNumber:
         for (k = 0; k < s->nph; k++) if (!z2_phrase_is_break(s, k)) n++;
         return INT(v, n);
+    case P_IPNumber:
+        for (k = 0; k < s->nip; k++) if (!z2_ip_is_break(s, k)) n++;
+        return INT(v, n);
     case P_SentenceType: return ENU(v, s->type);
     case P_SentenceEmotion: return ENU(v, s->emotion);
     }
@@ -334,6 +447,7 @@ static int get_value(const Z2Sent *s, Node x, int prop, zf2_value *v)
     case L_SYL: return get_syl(s, x.i, prop, v);
     case L_WORD: return get_word(s, x.i, prop, v);
     case L_PHRASE: return get_phrase(s, x.i, prop, v);
+    case L_IP: return get_ip(s, x.i, prop, v);
     case L_SENT: return get_sent(s, prop, v);
     }
     return -1;

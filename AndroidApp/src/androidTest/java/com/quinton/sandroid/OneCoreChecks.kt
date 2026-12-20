@@ -35,8 +35,11 @@ internal class OneCoreChecks(private val instrumentation: Instrumentation) {
         }
         val root = VoiceAssets.install(context)
         report("Repaired truncated OneCore language data and same-size corrupted Eva model")
-        val voices = VoiceCatalog.voices.filter { it.engine == Engine.ONECORE }.distinctBy { it.dataName }
-        check(voices.size == 13)
+        val voices = VoiceCatalog.voices.filter {
+            it.engine == Engine.ONECORE || it.engine == Engine.SPEECHPLATFORM
+        }.distinctBy { it.dataName }
+        check(voices.count { it.engine == Engine.ONECORE } == 13)
+        check(voices.count { it.engine == Engine.SPEECHPLATFORM } == 4)
         report("OneCore process: ${if (Process.is64Bit()) 64 else 32}-bit")
         voices.forEach { voice ->
             report("Opening ${voice.name}")

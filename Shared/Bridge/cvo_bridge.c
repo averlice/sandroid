@@ -20,7 +20,9 @@ cvo_voice *cvo_voice_open(const char *dir, const char *voice, char *err, size_t 
     if (!voice || (strcmp(voice, "David") && strcmp(voice, "Zira") && strcmp(voice, "Mark") && strcmp(voice, "Hazel") &&
                    strcmp(voice, "George") && strcmp(voice, "Susan") && strcmp(voice, "Eva") &&
                    strcmp(voice, "Sarah") && strcmp(voice, "Catherine") && strcmp(voice, "James") &&
-                   strcmp(voice, "Linda") && strcmp(voice, "Richard") && strcmp(voice, "Matilda"))) {
+                   strcmp(voice, "Linda") && strcmp(voice, "Richard") && strcmp(voice, "Matilda") &&
+                   strcmp(voice, "Heather") && strcmp(voice, "Helen") && strcmp(voice, "Hayley") &&
+                   strcmp(voice, "ZiraPro"))) {
         if (err && errlen) snprintf(err, errlen, "unknown OneCore voice");
         return NULL;
     }
@@ -35,7 +37,7 @@ cvo_voice *cvo_voice_open(const char *dir, const char *voice, char *err, size_t 
         free(v);
         return NULL;
     }
-    if (cv_rs_init(&v->rs, ZIRA_SAMPLE_RATE)) {
+    if (cv_rs_init(&v->rs, zira_tts_sample_rate(v->t))) {
         if (err && errlen) snprintf(err, errlen, "cannot set up the resampler");
         zira_tts_close(v->t);
         free(v);

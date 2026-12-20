@@ -78,6 +78,8 @@ ZIRA_API int zira_tts_voice_lcid(const char *voice);
 
 /* The voice this handle speaks with, and the data folder it was loaded from. */
 ZIRA_API const char *zira_tts_voice(const zira_tts *t);
+/* ClassicVoices patch: the voice's native output rate (16000, or 8000 for the 8 kHz Speech Platform voices). */
+ZIRA_API int zira_tts_sample_rate(const zira_tts *t);
 
 /* rate: the SAPI scale -10..10 (0 = normal, each step x3^(1/10), so +10 = 3x).
  *   Fast extension (beyond the original engine, which clamps the engine-site rate to [-10,10]): 11..20 keep the

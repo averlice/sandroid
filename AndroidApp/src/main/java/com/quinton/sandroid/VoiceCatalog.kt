@@ -5,9 +5,9 @@ import android.speech.tts.Voice
 import java.util.Locale
 
 enum class Engine {
-    SAPI5, SAPI4, TRUVOICE, ANNA, ONECORE, NEURAL;
+    SAPI5, SAPI4, TRUVOICE, ANNA, ONECORE, NEURAL, FLITE, SPEECHPLATFORM;
 
-    /** The group a voice belongs to in the settings screen: Anna is SAPI 5's own voice. */
+    /** The group a voice belongs to in the settings screen: Anna is listed with SAPI 5's voices. */
     val settingsGroup: Engine get() = if (this == ANNA) SAPI5 else this
 }
 
@@ -34,6 +34,8 @@ object VoiceCatalog {
         VoiceDef("sapi4_$id", "$name (SAPI 4)", Engine.SAPI4, dataName = name, female = female)
     private fun tv(id: String, name: String, mode: String, female: Boolean = false) =
         VoiceDef("truvoice_$id", name, Engine.TRUVOICE, dataName = "$mode, American English (TruVoice)", female = female)
+    private fun flite(id: String, name: String) =
+        VoiceDef("flite_$id", "$name (Flite)", Engine.FLITE, dataName = id)
 
     val voices: List<VoiceDef> = buildList {
         // Microsoft's offline neural voices, the same models Windows 11 Narrator ships.
@@ -65,6 +67,12 @@ object VoiceCatalog {
             VoiceDef("female_whisper", "Female Whisper (SAPI 5)", Engine.SAPI5, "en-US", "Mary", "whisper", female = true),
             VoiceDef("anna", "Anna", Engine.ANNA, "en-US", female = true)
         ))
+        listOf(
+            Triple("Heather", "en-CA", true), Triple("Helen", "en-US", true), Triple("Hayley", "en-AU", true),
+            Triple("ZiraPro", "en-US", true)
+        ).forEach { (name, locale, female) ->
+            add(VoiceDef("speechplatform_${name.lowercase()}", name, Engine.SPEECHPLATFORM, locale, name, female = female))
+        }
         addAll(listOf(
             sapi4("sam", "Sam"), sapi4("mike", "Mike"), sapi4("mary", "Mary", true),
             sapi4("mike_telephone", "Mike (for Telephone)"), sapi4("mary_telephone", "Mary (for Telephone)", true),
@@ -81,6 +89,7 @@ object VoiceCatalog {
             tv("adult_male_7", "Melvin", "Adult Male #7"), tv("adult_male_8", "Alex", "Adult Male #8"),
             tv("adult_female_1", "Wanda", "Adult Female #1", true), tv("adult_female_2", "Julia", "Adult Female #2", true)
         ))
+        if (BuildConfig.INCLUDE_FLITE) add(flite("kal16", "kal16"))
         val oneCore = listOf(
             Triple("David", false, "en-US"), Triple("Zira", true, "en-US"), Triple("Mark", false, "en-US"),
             Triple("Hazel", true, "en-GB"), Triple("George", false, "en-GB"), Triple("Susan", true, "en-GB"),

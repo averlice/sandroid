@@ -272,7 +272,7 @@ void eva_crf_decode(const EvaCrf *m, const int *feats, int T, int *labels) {
 }
 
 /* ------------------------------------------------------------------ features on the zf2 sentence */
-typedef struct { const Z2Sent *s; int *tok; int ntok; int *tokof; const EvaCrf *m; } Seq;   /* tokof[word] = token index or -1 */
+typedef struct { const Z2Sent *s; int *tok; int ntok; int *tokof; const EvaCrf *m; int root; } Seq;   /* tokof[word] = token index or -1 */
 
 static int is_tok(const Z2W *w) { return z2_is_rw(w); }   /* FUN_18001c490 + FUN_180030418 [S] */
 static int is_word04(const Z2W *w) { return w->type == 0 || w->type == 4; }
@@ -306,6 +306,42 @@ static int phrase_move(const Z2Sent *s, int i, int dir) {
 }
 
 static int ip_of_phrase(const Z2Sent *s, int ph) { return ph >= 0 ? s->ph[ph].ip : -1; }
+
+static int syl_stress(const Z2Sent *s, int si)
+{
+    const Z2S *y = &s->s[si];
+    int k, m = 0;
+    for (k = 0; k < y->np; k++) {
+        int st = s->p[y->p0 + k].st, v = st ? st - s->v->ps.st1 + 1 : 0;
+        if (v > m) m = v;
+    }
+    return m;
+}
+static int ip_count(const Z2Sent *s, int wi, int syl)
+{
+    const Z2W *w = &s->w[wi];
+    int ip = ip_of_phrase(s, w->phrase), k, j, n = 0;
+    if (ip < 0 || ip >= s->nip) return -1;
+    for (k = s->ip[ip].ph0; k <= s->ip[ip].ph1 && k < s->nph; k++) {
+        if (ph_is_break(s, k)) continue;
+        for (j = s->ph[k].w0; j <= s->ph[k].w1 && j < s->nw; j++)
+            if (z2_is_rw(&s->w[j]) && j <= wi) n += syl ? s->w[j].ns : 1;
+    }
+    return n;
+}
+static int both_ip_boundary_puncs(const Z2Sent *s, int wi)
+{
+    const Z2W *w = &s->w[wi];
+    int ip = ip_of_phrase(s, w->phrase), k, j, first = -1, last = -1;
+    if (ip < 0 || ip >= s->nip) return -1;
+    for (k = s->ip[ip].ph0; k <= s->ip[ip].ph1 && k < s->nph; k++) {
+        if (ph_is_break(s, k)) continue;
+        for (j = s->ph[k].w0; j <= s->ph[k].w1 && j < s->nw; j++)
+            if (z2_is_rw(&s->w[j])) { if (first < 0) first = j; last = j; }
+    }
+    if (first < 0) return 0;
+    return (first > 0 && s->w[first - 1].type == 1) && (last + 1 < s->nw && s->w[last + 1].type == 1);
+}
 
 /* property -> string; returns 0 ok, -1 null */
 static int word_prop(const Seq *q, int wi, const char *prop, char *out, int cap) {
@@ -389,6 +425,15 @@ static int word_prop(const Seq *q, int wi, const char *prop, char *out, int cap)
         if (ip < 0) return -1;
         int a = s->ph[s->ip[ip].ph0].w0, b = s->ph[s->ip[ip].ph1].w1;
         v = prop[0] == 'F' ? rw_between(s, a, wi) : rw_between(s, wi, b);
+    } else if (!strcmp(prop, "PrimaryStressPosition")) {
+        for (int k = 0; k < w->ns && w->s0 + k < s->ns; k++)
+            if (syl_stress(s, w->s0 + k) == 1) { v = k + 1; break; }
+    } else if (!strcmp(prop, "NumOfWordsFromIntonPhrase")) {
+        v = ip_count(s, wi, 0); if (v < 0) return -1;
+    } else if (!strcmp(prop, "NumOfSyllablesFromIntonPhrase")) {
+        v = ip_count(s, wi, 1); if (v < 0) return -1;
+    } else if (!strcmp(prop, "AreBothCurrIntonaPhraseBoundaryPuncs")) {
+        v = both_ip_boundary_puncs(s, wi); if (v < 0) return -1;
     } else return -1;
     snprintf(out, cap, "%d", v);
     return 0;
@@ -411,7 +456,7 @@ static int phrase_prop(const Z2Sent *s, int pi, const char *prop, char *out, int
 }
 
 /* evaluate one attribute path ("Word.PrevWord.POS.SmallerThan(2)") for token word wi */
-static void eval_attr(const Seq *q, int wi, const char *path, char *out, int cap) {
+static void eval_attr(const Seq *q, int ti, const char *path, char *out, int cap) {
     const Z2Sent *s = q->s;
     char tok[64][256]; int nt = 0;
     /* split on '.' outside parentheses/quotes */
@@ -424,8 +469,8 @@ static void eval_attr(const Seq *q, int wi, const char *path, char *out, int cap
           if (n < 255) tok[nt][n++] = *a;
       }
       tok[nt][n] = 0; nt++; }
-    Pos x = {LV_WORD, wi, 0};
-    int k = 1;                    /* tok[0] == "Word" */
+    Pos x = {q->root, q->tok[ti], 0};
+    int k = 1;                    /* tok[0] == root location ("Word" or "Phrase") */
     for (; k < nt; k++) {
         const char *t = tok[k];
         if (!strcmp(t, "PrevWord") || !strcmp(t, "NextWord")) {
@@ -433,6 +478,14 @@ static void eval_attr(const Seq *q, int wi, const char *path, char *out, int cap
             if (x.oob) { x.oob += dir; continue; }
             int j = word_move(s, x.i, dir);
             if (j < 0) x.oob = dir; else x.i = j;
+        } else if (!strcmp(t, "FirstWord") || !strcmp(t, "LastWord")) {
+            if (x.oob) break;
+            if (x.level == LV_PHRASE) {
+                int a = s->ph[x.i].w0, b = s->ph[x.i].w1, found = -1;
+                if (t[0] == 'F') { for (int j = a; j <= b; j++) if (!z2_word_skip(&s->w[j])) { found = j; break; } }
+                else { for (int j = b; j >= a; j--) if (!z2_word_skip(&s->w[j])) { found = j; break; } }
+                if (found >= 0) { x.level = LV_WORD; x.i = found; }
+            }
         } else if (!strcmp(t, "Phrase")) {
             if (x.oob) break;
             x.level = LV_PHRASE; x.i = s->w[x.i].phrase; if (x.i < 0) { snprintf(out, cap, "-1"); return; }
@@ -513,7 +566,7 @@ static int *build_feats(const EvaCrf *m, const Seq *q) {
                 if (!inq && *a == ')') depth--;
                 if (!*a || (*a == '/' && !depth && !inq)) {
                     attr[pl] = 0;
-                    eval_attr(q, q->tok[t], attr, part, sizeof part);
+                    eval_attr(q, t, attr, part, sizeof part);
                     if (!part[0]) empty = 1;
                     if (!first) strcat(key, "/");
                     strncat(key, part, sizeof key - strlen(key) - 1);
@@ -529,10 +582,16 @@ static int *build_feats(const EvaCrf *m, const Seq *q) {
 }
 
 static void seq_init(Seq *q, const Z2Sent *s) {
-    q->s = s; q->ntok = 0;
+    q->s = s; q->ntok = 0; q->root = LV_WORD;
     q->tok = malloc(sizeof(int) * (size_t)(s->nw + 1));
     q->tokof = malloc(sizeof(int) * (size_t)(s->nw + 1));
     for (int i = 0; i < s->nw; i++) { q->tokof[i] = -1; if (is_tok(&s->w[i])) { q->tokof[i] = q->ntok; q->tok[q->ntok++] = i; } }
+}
+static void seq_init_phrases(Seq *q, const Z2Sent *s) {
+    q->s = s; q->ntok = 0; q->root = LV_PHRASE;
+    q->tok = malloc(sizeof(int) * (size_t)(s->nph + 1));
+    q->tokof = NULL;
+    for (int i = 0; i < s->nph; i++) if (!ph_is_break(s, i)) q->tok[q->ntok++] = i;
 }
 static void seq_free(Seq *q) { free(q->tok); free(q->tokof); }
 
@@ -605,6 +664,34 @@ void eva_prosody_hook(void *ctx, void *z2, int stage) {
         }
         if (VERB(P)) { word_name(w, nm, sizeof nm); fprintf(stderr, "  %s %-14s %s\n", stage == 1 ? "BR2" : stage == 2 ? "TON" : "ACL", nm, m->label[lab[t]]); }
     }
+    if (stage == 1 && P->br3) {
+        /* Speech Platform 11 ZiraPro: phrase-level break model after the word-level one.  Tokens are the non-break
+         * phrases; the label "#n" -> BI n+1 lands on the last rw word of the phrase ("#2" -> 3, "#3" -> 4). */
+        z2_build_phrases(s, 1);
+        Seq q3; seq_init_phrases(&q3, s); q3.m = P->br3;
+        if (q3.ntok) {
+            int *f3 = build_feats(P->br3, &q3), *l3 = malloc(sizeof(int) * (size_t)q3.ntok);
+            eva_crf_decode(P->br3, f3, q3.ntok, l3);
+            for (int t = 0; t < q3.ntok; t++) {
+                int pi = q3.tok[t], wi = -1;
+                for (int k = s->ph[pi].w1; k >= s->ph[pi].w0; k--)
+                    if (z2_is_rw(&s->w[k])) { wi = k; break; }
+                if (wi >= 0) {
+                    Z2W *w = &s->w[wi];
+                    int bi = atoi(P->br3->label[l3[t]] + 1) + 1;
+                    if (!w->bi_lock && w->bi > 1 && w->bi < 4) {
+                        w->bi = bi;
+                        if (bi == 3) w->pause = Z2_PC_INTERM;
+                        else if (bi == 4) w->pause = Z2_PC_NONPUNCIP;
+                    }
+                }
+                if (VERB(P) && wi >= 0) { word_name(&s->w[wi], nm, sizeof nm);
+                    fprintf(stderr, "  BR3 %-14s %s\n", nm, P->br3->label[l3[t]]); }
+            }
+            free(f3); free(l3);
+        }
+        seq_free(&q3);
+    }
     if (stage == 3) {
         /* CCRFPitchAccentLocTaggerImpl FUN_180067360: accented words get 1 or 5 (first accent of the first phrase:
          * 5, or 1 in sentence type 2) / 1 (first of a later phrase) / 6 (others); then FUN_180067590 turns every
@@ -629,4 +716,42 @@ void eva_prosody_hook(void *ctx, void *z2, int stage) {
     }
     if (stage == 3 && VERB(P)) dump_words(s, "models");
     free(feats); free(lab); seq_free(&q);
+}
+
+/* ---- Microsoft Speech Platform 11 prosody models (ZiraPro: BR2 word breaks, BR3 phrase breaks, TON boundary tones) ---- */
+struct MspProsody {
+    EvaProsody pr;
+    zf2_voice *vf;
+};
+
+MspProsody *msp_prosody_open(const char *vp, void *vf_, char *err, int errlen)
+{
+    MspProsody *p = calloc(1, sizeof *p);
+    zf2_voice *vf = (zf2_voice *)vf_;
+    char path[1200], e2[256];
+    if (!p) { if (err) snprintf(err, errlen, "out of memory"); return NULL; }
+    if (!err) { err = e2; errlen = sizeof e2; }
+    snprintf(path, sizeof path, "%s.BR2", vp);
+    p->pr.br2 = eva_crf_load(path, err, errlen);
+    if (!p->pr.br2) goto fail;
+    snprintf(path, sizeof path, "%s.BR3", vp);
+    p->pr.br3 = eva_crf_load(path, err, errlen);
+    if (!p->pr.br3) goto fail;
+    snprintf(path, sizeof path, "%s.TON", vp);
+    p->pr.ton = eva_crf_load(path, err, errlen);
+    if (!p->pr.ton) goto fail;
+    p->vf = vf;
+    zf2_voice_set_prosody_hook(vf, eva_prosody_hook, &p->pr);
+    return p;
+fail:
+    eva_crf_free(p->pr.br2); eva_crf_free(p->pr.br3); eva_crf_free(p->pr.ton); free(p);
+    return NULL;
+}
+
+void msp_prosody_close(MspProsody *p)
+{
+    if (!p) return;
+    if (p->vf) zf2_voice_set_prosody_hook(p->vf, NULL, NULL);
+    eva_crf_free(p->pr.br2); eva_crf_free(p->pr.br3); eva_crf_free(p->pr.ton); eva_crf_free(p->pr.acl);
+    free(p);
 }

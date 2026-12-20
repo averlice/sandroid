@@ -5,6 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Release builds (the published copies) leave Flite out unless -PsandroidFlite=true is passed.
+// Debug builds keep the open-source kal16 voice unless -PsandroidFlite=false is passed.
+val fliteOverride = providers.gradleProperty("sandroidFlite").orNull?.toBooleanStrictOrNull()
+val buildingRelease = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+val includeFlite = fliteOverride ?: !buildingRelease
+
 val supportedAbis = listOf("armeabi-v7a", "arm64-v8a", "x86_64")
 val selectedAbis = providers.gradleProperty("sandroidAbis").orNull
     ?.split(',')?.map { it.trim() }?.distinct() ?: supportedAbis
@@ -21,9 +27,15 @@ android {
         minSdk = 26
         targetSdk = 35
         ndkVersion = "27.2.12479018"
-        versionCode = 13
-        versionName = "0.4.0"
+        versionCode = 14
+        versionName = "0.5.0"
         testInstrumentationRunner = "com.quinton.sandroid.NaturalVoiceInstrumentation"
+        buildConfigField("boolean", "INCLUDE_FLITE", includeFlite.toString())
+        externalNativeBuild {
+            cmake {
+                arguments.add("-DSANDROID_FLITE=${if (includeFlite) "ON" else "OFF"}")
+            }
+        }
         ndk { abiFilters += selectedAbis }
     }
 
@@ -46,6 +58,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     kotlinOptions {

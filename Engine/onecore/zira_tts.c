@@ -11,6 +11,7 @@
 #include "zf.h"
 #include "zf2.h"
 #include "eva_voice.h"   /* ClassicVoices addition: Microsoft Eva */
+#include "eva_crf.h"     /* ClassicVoices addition: Speech Platform 11 prosody models */
 
 #include <math.h>
 #include <stdio.h>
@@ -31,11 +32,13 @@ struct zira_tts {
     zf1_engine *e;
     int male;                   /* the voice's gender decides whether <lang> switches to David */
     int lcid;                   /* ClassicVoices patch: the voice's locale (1033 en-US, 2057 en-GB) */
+    int remap;                  /* ClassicVoices patch: Speech Platform 11 voice phone-id remap (0 none, 1 en-CA, 2 en-AU) */
     ZbSapi sapi;                /* engine-site rate/volume (the emotion is filled in per voice at speak time) */
     int rate_ext;               /* fast extension: extra per-phone <rate> steps above site rate 10 */
     int pitch;                  /* offset added to every phone's <pitch middle> */
     volatile int cancel;
     EvaModel *eva;              /* ClassicVoices addition: non-NULL for Microsoft Eva (neural back end) */
+    MspProsody *prosody;        /* ClassicVoices addition: Speech Platform 11 prosody models (ZiraPro) */
 };
 
 static int stricmp_ascii(const char *a, const char *b)
@@ -48,22 +51,27 @@ static int stricmp_ascii(const char *a, const char *b)
 }
 
 const char *zira_tts_voice(const zira_tts *t) { return t ? t->voice : NULL; }
+int zira_tts_sample_rate(const zira_tts *t) { return t && t->vb ? zb_voice_rate(t->vb) : ZIRA_SAMPLE_RATE; }
 
 /* ClassicVoices patch: locale per voice.  The en-US voices are the upstream's; the en-GB ones (Windows 10 / 11 "Hazel",
  * "George", "Susan") use the same engine with the en-GB language data MSTTSLocEnGB.dat and its domain files, which sit
  * next to the en-US files in the same folder (no file names clash).  The locale decides the data file names
  * (M<lcid><Voice>, MSTTSLoc<xx>.dat, the domain .dat files: zf1_open_lcid) and the phone set of the back half
  * (read from the language data: zf2_voice_set_phoneset). */
-static const struct { const char *name; int lcid; int male; } VOICES[] = {
-    {"David", 1033, 1}, {"Zira", 1033, 0}, {"Mark", 1033, 1},
-    {"Hazel", 2057, 0}, {"George", 2057, 1}, {"Susan", 2057, 0},
-    {"Eva", 1033, 0},    /* ClassicVoices addition: Microsoft Eva (eva_voice.c) */
-    {"Sarah", 2057, 0},   /* ClassicVoices addition: Microsoft Sarah, the en-GB neural voice (eva_voice.c) */
+static const struct { const char *name; int lcid; int male; int remap; } VOICES[] = {
+    {"David", 1033, 1, 0}, {"Zira", 1033, 0, 0}, {"Mark", 1033, 1, 0},
+    {"Hazel", 2057, 0, 0}, {"George", 2057, 1, 0}, {"Susan", 2057, 0, 0},
+    {"Eva", 1033, 0, 0},    /* ClassicVoices addition: Microsoft Eva (eva_voice.c) */
+    {"Sarah", 2057, 0, 0},   /* ClassicVoices addition: Microsoft Sarah, the en-GB neural voice (eva_voice.c) */
     /* ClassicVoices addition (2026-09-29): the other English OneCore voices, from the Windows 11 Languages and Optional
      * Features image: en-AU Catherine / James, en-CA Linda / Richard (en-IN Heera / Ravi and en-IE Sean need multi-band
      * excitation and larger LSF models the reconstruction does not have) */
-    {"Catherine", 3081, 0}, {"James", 3081, 1}, {"Linda", 4105, 0}, {"Richard", 4105, 1},
-    {"Matilda", 3081, 0}};  /* ClassicVoices addition (2026-09-30): Microsoft Matilda, the en-AU neural voice (eva_voice.c) */
+    {"Catherine", 3081, 0, 0}, {"James", 3081, 1, 0}, {"Linda", 4105, 0, 0}, {"Richard", 4105, 1, 0},
+    {"Matilda", 3081, 0, 0},  /* ClassicVoices addition (2026-09-30): Microsoft Matilda, the en-AU neural voice (eva_voice.c) */
+    /* ClassicVoices addition: Microsoft Speech Platform 11 voices (Heather en-CA, Helen en-US, Hayley en-AU). Heather and
+     * Hayley were trained on the older Speech Platform phone set, so their phone ids are remapped to the OneCore data's
+     * names before the acoustic trees (see remap_features). */
+    {"Heather", 4105, 0, 1}, {"Helen", 1033, 0, 0}, {"Hayley", 3081, 0, 2}, {"ZiraPro", 1033, 0, 0}};
 
 int zira_tts_voice_lcid(const char *voice)
 {
@@ -102,6 +110,7 @@ zira_tts *zira_tts_open(const char *data_dir, const char *voice, char *err, size
             snprintf(t->voice, sizeof t->voice, "%s", VOICES[i].name);
             t->lcid = VOICES[i].lcid;
             t->male = VOICES[i].male;
+            t->remap = VOICES[i].remap;
         }
     t->sapi.volume = 100;
     snprintf(vpath, sizeof vpath, "%s/M%d%s", t->dir, t->lcid, t->voice);
@@ -128,6 +137,18 @@ zira_tts *zira_tts_open(const char *data_dir, const char *voice, char *err, size
             if (err) snprintf(err, errlen, "%s", e2);
             goto fail;
         }
+    } else if (!stricmp_ascii(t->voice, "ZiraPro")) {
+        /* ClassicVoices addition: Microsoft Speech Platform 11 ZiraPro (float APM + BR2/BR3/TON prosody) */
+        char e2[256];
+        if (!zb_voice_has_acoustics(t->vb)) {
+            if (err) snprintf(err, errlen, "%s.APM lacks LSF/LF0 models", vpath);
+            goto fail;
+        }
+        t->prosody = msp_prosody_open(vpath, t->vf, e2, sizeof e2);
+        if (!t->prosody) {
+            if (err) snprintf(err, errlen, "%s", e2);
+            goto fail;
+        }
     } else if (!zb_voice_has_acoustics(t->vb)) {
         if (err) snprintf(err, errlen, "%s.APM lacks LSF/LF0 models", vpath);
         goto fail;
@@ -141,6 +162,7 @@ fail:
 void zira_tts_close(zira_tts *t)
 {
     if (!t) return;
+    if (t->prosody) msp_prosody_close(t->prosody);
     if (t->eva) eva_model_close(t->eva);
     if (t->e) zf1_close(t->e);
     if (t->vf) zf2_voice_free(t->vf);
@@ -319,6 +341,35 @@ static int sink(void *user, const short *pcm, int n)
     return c->stopped;
 }
 
+/* ClassicVoices patch: Speech Platform 11 Heather (en-CA) and Hayley (en-AU) use an older phone-id numbering than the
+ * OneCore language data the front end reads.  Map the phone-identity feature columns by phone name. */
+static int remap_phone_id(int mode, int id)
+{
+    if (mode == 1) {   /* Heather en-CA: OneCore id -> Speech Platform id */
+        if (id == 4) return 3;                              /* -SP- -> -SIL- */
+        if ((id >= 5 && id <= 18) || (id >= 26 && id <= 47)) return id - 1;
+        return id;
+    }
+    if (mode == 2) {   /* Hayley en-AU: ids 29..49 shift up by one */
+        if (id >= 29 && id <= 49) return id + 1;
+        return id;
+    }
+    return id;
+}
+
+static void remap_features(const zira_tts *t, ZbUtt *u)
+{
+    static const int cols[] = {ZB_F_NextNextPhoneIdentity, ZB_F_NextPhoneIdentity, ZB_F_PrevPhoneIdentity,
+                               ZB_F_PrevPrevPhoneIdentity, ZB_F_PhoneIdentity};
+    int p, c;
+    if (!t->remap) return;
+    for (p = 0; p < u->nphone; p++)
+        for (c = 0; c < (int)(sizeof cols / sizeof *cols); c++) {
+            int *v = &u->ph[p].f[cols[c]];
+            if (*v >= 0) *v = remap_phone_id(t->remap, *v);
+        }
+}
+
 /* set_rate's fast extension and set_pitch, applied the way SAPI's <rate>/<pitch middle> would be */
 static void apply_controls(const zira_tts *t, ZbUtt *u)
 {
@@ -366,6 +417,7 @@ static int speak_piece(zira_tts *t, speak_ctx *c, const char *piece, int xml, Zb
             if (zs) zf2_sent_free(zs);
         } else if (zf2_process(vf, &s, &u, &ev) == 0 && u.nphone > 0) {
             apply_controls(t, &u);
+            remap_features(t, &u);
             c->ev = &ev;
             c->tr = &tr;
             if (zb_synth(vb, &u, &t->sapi, sink, c, &tr) && !c->stopped) rc = -1;

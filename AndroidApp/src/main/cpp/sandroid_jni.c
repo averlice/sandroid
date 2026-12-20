@@ -8,6 +8,9 @@
 #include "cva_bridge.h"
 #include "cvo_bridge.h"
 #include "cvn_bridge.h"
+#ifdef SANDROID_FLITE
+#include "cvf_bridge.h"
+#endif
 
 typedef struct {
     int engine;
@@ -18,10 +21,13 @@ typedef struct {
         cva_voice *anna;
         cvo_voice *onecore;
         cvn_voice *neural;
+#ifdef SANDROID_FLITE
+        cvf_voice *flite;
+#endif
     } v;
 } VoiceHandle;
 
-enum { E_SAPI5, E_SAPI4, E_TRUVOICE, E_ANNA, E_ONECORE, E_NEURAL };
+enum { E_SAPI5, E_SAPI4, E_TRUVOICE, E_ANNA, E_ONECORE, E_NEURAL, E_FLITE };
 
 static const char *utf(JNIEnv *env, jstring value) { return value ? (*env)->GetStringUTFChars(env, value, NULL) : ""; }
 static void unutf(JNIEnv *env, jstring value, const char *chars) { if (value && chars) (*env)->ReleaseStringUTFChars(env, value, chars); }
@@ -44,9 +50,16 @@ JNIEXPORT jlong JNICALL Java_com_quinton_sandroid_NativeEngine_nativeOpen(
             h->v.onecore = cvo_voice_open(root, data, err, sizeof(err));
             if (h->v.onecore && *emotion) cvo_voice_set_emotion(h->v.onecore, emotion);
             break;
+#ifdef SANDROID_FLITE
+        case E_FLITE: h->v.flite = cvf_voice_open(data, err, sizeof(err)); break;
+#endif
         default: free(h); h = NULL; break;
     }
-    if (h && !(h->v.sapi5 || h->v.sapi4 || h->v.truvoice || h->v.anna || h->v.onecore)) { free(h); h = NULL; }
+    if (h && !(h->v.sapi5 || h->v.sapi4 || h->v.truvoice || h->v.anna || h->v.onecore
+#ifdef SANDROID_FLITE
+            || h->v.flite
+#endif
+        )) { free(h); h = NULL; }
 done:
     unutf(env, rootValue, root); unutf(env, dataValue, data); unutf(env, effectValue, effect); unutf(env, emotionValue, emotion);
     return (jlong)(intptr_t)h;
@@ -82,6 +95,9 @@ static void close_voice(VoiceHandle *h) {
         case E_ANNA: cva_voice_close(h->v.anna); break;
         case E_ONECORE: cvo_voice_close(h->v.onecore); break;
         case E_NEURAL: cvn_voice_close(h->v.neural); break;
+#ifdef SANDROID_FLITE
+        case E_FLITE: cvf_voice_close(h->v.flite); break;
+#endif
     }
     free(h);
 }
@@ -150,6 +166,9 @@ JNIEXPORT jint JNICALL Java_com_quinton_sandroid_NativeEngine_nativeSpeak(
         case E_ANNA: rc = cva_voice_speak(h->v.anna, text, rate, pitch, 1, deliver_pcm, &ctx); break;
         case E_ONECORE: rc = cvo_voice_speak(h->v.onecore, text, rate, pitch, 1, deliver_pcm, &ctx); break;
         case E_NEURAL: rc = cvn_voice_speak(h->v.neural, text, rate, pitch, 1, deliver_pcm, &ctx); break;
+#ifdef SANDROID_FLITE
+        case E_FLITE: rc = cvf_voice_speak(h->v.flite, text, rate, pitch, 1, deliver_pcm, &ctx); break;
+#endif
     }
 done:
     unutf(env, textValue, text);

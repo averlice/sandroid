@@ -83,6 +83,36 @@ enum {
     ZB_F_SylToBIAccent,                    /* Phone.Syllable.ToBIAccent (Eva) */
     ZB_F_PrevSylToBIAccent,                /* Phone.Syllable.PrevSyllable.ToBIAccent (Eva) */
     ZB_F_NextSylToBIAccent,                /* Phone.Syllable.NextSyllable.ToBIAccent (Eva) */
+    ZB_F_SylAccent,                        /* Phone.Syllable.Accent (Speech Platform 11) */
+    ZB_F_WordBreakIndex,                   /* Phone.Syllable.Word.BreakIndex (ZiraPro) */
+    ZB_F_WordBwPosInIntonaPhrase,          /* Phone.Syllable.Word.BwPosInIntonationPhrase */
+    ZB_F_WordBwPosInSentence,              /* Phone.Syllable.Word.BwPosInSentence */
+    ZB_F_WordFwPosInIntonaPhrase,          /* Phone.Syllable.Word.FwPosInIntonationPhrase */
+    ZB_F_WordFwPosInSentence,              /* Phone.Syllable.Word.FwPosInSentence */
+    ZB_F_NextWordBreakIndex,               /* Phone.Syllable.Word.NextWord.BreakIndex */
+    ZB_F_NextWordToBIFinalBoundaryTone,    /* Phone.Syllable.Word.NextWord.ToBIFinalBoundaryTone */
+    ZB_F_PhraseBwPosInIntonaPhrase,        /* Phone.Syllable.Word.Phrase.BwPosInIntonationPhrase */
+    ZB_F_IPBwPosInSentence,                /* ...Phrase.IntonationPhrase.BwPosInSentence */
+    ZB_F_IPFwPosInSentence,                /* ...Phrase.IntonationPhrase.FwPosInSentence */
+    ZB_F_NextIPToBIFinalBoundaryTone,      /* ...IntonationPhrase.NextIntonationPhrase.ToBIFinalBoundaryTone */
+    ZB_F_NextIPWordNumber,                 /* ...IntonationPhrase.NextIntonationPhrase.WordNumber */
+    ZB_F_IPPhraseNumber,                   /* ...Phrase.IntonationPhrase.PhraseNumber */
+    ZB_F_SentIPNumber,                     /* ...IntonationPhrase.Sentence.IntonationPhraseNumber */
+    ZB_F_IPSyllableNumber,                 /* ...Phrase.IntonationPhrase.SyllableNumber */
+    ZB_F_IPWordNumber,                     /* ...Phrase.IntonationPhrase.WordNumber */
+    ZB_F_NextPhraseToBIFinalBoundaryTone,  /* Phone.Syllable.Word.Phrase.NextPhrase.ToBIFinalBoundaryTone */
+    ZB_F_PrevPhraseToBIFinalBoundaryTone,  /* Phone.Syllable.Word.Phrase.PrevPhrase.ToBIFinalBoundaryTone */
+    ZB_F_PrevWordBreakIndex,               /* Phone.Syllable.Word.PrevWord.BreakIndex */
+    ZB_F_PrevWordToBIFinalBoundaryTone,    /* Phone.Syllable.Word.PrevWord.ToBIFinalBoundaryTone */
+    ZB_F_WordToBIFinalBoundaryTone,        /* Phone.Syllable.Word.ToBIFinalBoundaryTone */
+    ZB_F_WordVowelLength,                  /* Phone.Syllable.Word.VowelLength */
+    ZB_F_PhraseFwPosInIntonaPhrase,        /* Phone.Syllable.Word.Phrase.FwPosInIntonationPhrase */
+    ZB_F_NextIPPhraseNumber,               /* ...IntonationPhrase.NextIntonationPhrase.PhraseNumber */
+    ZB_F_NextIPSyllableNumber,             /* ...IntonationPhrase.NextIntonationPhrase.SyllableNumber */
+    ZB_F_PrevIPPhraseNumber,               /* ...IntonationPhrase.PrevIntonationPhrase.PhraseNumber */
+    ZB_F_PrevIPSyllableNumber,             /* ...IntonationPhrase.PrevIntonationPhrase.SyllableNumber */
+    ZB_F_PrevIPToBIFinalBoundaryTone,      /* ...IntonationPhrase.PrevIntonationPhrase.ToBIFinalBoundaryTone */
+    ZB_F_PrevIPWordNumber,                 /* ...IntonationPhrase.PrevIntonationPhrase.WordNumber */
     ZB_NFEAT
 };
 extern const char *const zb_feature_path[ZB_NFEAT];   /* full dotted APM path per column */
@@ -182,6 +212,7 @@ const char *zb_emotion_name(const ZbVoice *v, int i);
 ZbVoice *zb_voice_load(const char *voicepath, char *err, int errlen);
 void zb_voice_free(ZbVoice *v);
 int zb_voice_is_int(const ZbVoice *v);     /* 0 = float path (David), 1 = fixed-point path (Zira, Mark) */
+int zb_voice_rate(const ZbVoice *v);       /* native sample rate of the voice (16000, or 8000 for the 8 kHz voices) */
 int zb_voice_has_acoustics(const ZbVoice *v);   /* ClassicVoices addition: 0 for Eva's duration-only APM */
 
 /* PCM sink: 16 kHz mono int16. Return 0 to continue. */

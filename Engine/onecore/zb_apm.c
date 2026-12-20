@@ -27,7 +27,31 @@ const char *const zb_feature_path[ZB_NFEAT] = {
     "Phone.Syllable.Word.FwPosInYesNoQuestion", "Phone.Syllable.Word.Phrase.NextPhrase.SyllableNumber",
     "Phone.Syllable.Word.Phrase.NextPhrase.WordNumber", "Phone.Syllable.Word.Phrase.PrevPhrase.SyllableNumber",
     "Phone.Syllable.Word.Phrase.PrevPhrase.WordNumber", "Phone.Syllable.Word.Phrase.ToBIFinalBoundaryTone",
-    "Phone.Syllable.ToBIAccent", "Phone.Syllable.PrevSyllable.ToBIAccent", "Phone.Syllable.NextSyllable.ToBIAccent"};
+    "Phone.Syllable.ToBIAccent", "Phone.Syllable.PrevSyllable.ToBIAccent", "Phone.Syllable.NextSyllable.ToBIAccent",
+    "Phone.Syllable.Accent",
+    "Phone.Syllable.Word.BreakIndex", "Phone.Syllable.Word.BwPosInIntonationPhrase",
+    "Phone.Syllable.Word.BwPosInSentence", "Phone.Syllable.Word.FwPosInIntonationPhrase",
+    "Phone.Syllable.Word.FwPosInSentence", "Phone.Syllable.Word.NextWord.BreakIndex",
+    "Phone.Syllable.Word.NextWord.ToBIFinalBoundaryTone", "Phone.Syllable.Word.Phrase.BwPosInIntonationPhrase",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.BwPosInSentence",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.FwPosInSentence",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.NextIntonationPhrase.ToBIFinalBoundaryTone",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.NextIntonationPhrase.WordNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.PhraseNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.Sentence.IntonationPhraseNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.SyllableNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.WordNumber",
+    "Phone.Syllable.Word.Phrase.NextPhrase.ToBIFinalBoundaryTone",
+    "Phone.Syllable.Word.Phrase.PrevPhrase.ToBIFinalBoundaryTone",
+    "Phone.Syllable.Word.PrevWord.BreakIndex", "Phone.Syllable.Word.PrevWord.ToBIFinalBoundaryTone",
+    "Phone.Syllable.Word.ToBIFinalBoundaryTone", "Phone.Syllable.Word.VowelLength",
+    "Phone.Syllable.Word.Phrase.FwPosInIntonationPhrase",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.NextIntonationPhrase.PhraseNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.NextIntonationPhrase.SyllableNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.PrevIntonationPhrase.PhraseNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.PrevIntonationPhrase.SyllableNumber",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.PrevIntonationPhrase.ToBIFinalBoundaryTone",
+    "Phone.Syllable.Word.Phrase.IntonationPhrase.PrevIntonationPhrase.WordNumber"};
 
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
@@ -95,7 +119,7 @@ int zb_apm_load(ZbVoice *v, const char *path, char *err, int errlen)
         uint32_t named = rd32(p);
         nf = rd32(p + 4);
         p += 8;
-        if (nf > 64) { snprintf(err, errlen, "too many features"); return -1; }
+        if (nf > 96) { snprintf(err, errlen, "too many features"); return -1; }
         v->nfeat = (int)nf;
         for (i = 0; i < nf; i++) {
             const char *s = name;

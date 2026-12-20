@@ -13,9 +13,10 @@ internal object VoiceAssets {
         Engine.SAPI5 -> "VoiceData"
         Engine.SAPI4 -> "SAPI4Voices"
         Engine.ANNA -> "AnnaVoice"
-        Engine.ONECORE -> "OneCoreVoice"
+        Engine.ONECORE, Engine.SPEECHPLATFORM -> "OneCoreVoice"
         Engine.TRUVOICE -> "TruVoiceData"
         Engine.NEURAL -> "NeuralVoices"
+        Engine.FLITE -> "FliteVoices"
     }
 
     /**
@@ -23,9 +24,12 @@ internal object VoiceAssets {
      * stages whichever voice folders exist, so this is the same question as "did this
      * voice data get staged?". Reading the assets avoids unpacking them just to answer it.
      */
-    fun isAvailable(context: Context, engine: Engine): Boolean = runCatching {
-        context.assets.list(folderFor(engine))?.isNotEmpty() == true
-    }.getOrDefault(false)
+    fun isAvailable(context: Context, engine: Engine): Boolean {
+        if (engine == Engine.FLITE) return BuildConfig.INCLUDE_FLITE /* voice data is compiled into the native library */
+        return runCatching {
+            context.assets.list(folderFor(engine))?.isNotEmpty() == true
+        }.getOrDefault(false)
+    }
 
     /** Neural packs can be staged independently, especially the optional Azure packs. */
     fun isAvailable(context: Context, voice: VoiceDef): Boolean {

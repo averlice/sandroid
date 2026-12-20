@@ -56,6 +56,13 @@ project's patches applied (Engine/patches/). The upstream licence files are kept
    Pinned:   ecc002fdfd45812d49126d07e56816a4061c367d
    Licence:  NONE. The upstream project has no licence file, and none is added here. Unmodified.
 
+6. Engine/flite: CMU Flite, the small portable speech synthesizer, with its built-in kal16 diphone voice
+   Upstream: https://github.com/festvox/flite
+   Pinned:   6c9f20dc915b17f5619340069889db0aa007fcdc
+   Licence:  BSD-like, Copyright (c) 1999-2017 Carnegie Mellon University (Engine/flite/COPYING). Only the engine core,
+             the US English language, the CMU lexicon and the kal16 voice are vendored; unused voices and the
+             desktop audio backends are not included. The kal16 voice data is compiled into the library.
+
 Referenced, not copied: the TruVoice speaker names follow https://github.com/devinprater/iTruVoice (MIT).
 
 Build-time only, not vendored: XcodeGen (to generate the Xcode project) and, for one optional Mac test of the SAPI 4
@@ -88,7 +95,7 @@ not covered by any licence of this project, and it will be removed on request by
 - Microsoft SAPI 4 engine msttssyn.dll and its voice files: Microsoft Corporation.
 - Microsoft Anna voice data: Microsoft Corporation.
 - Microsoft OneCore voices and language data (David, Zira, Mark, Hazel, George, Susan, Eva, Sarah, Matilda, Catherine,
-  James, Linda, Richard): Microsoft
+  James, Linda, Richard), and the Microsoft Speech Platform 11 voices Heather, Helen, Hayley and ZiraPro: Microsoft
   Corporation.
 - Windows 11 natural voices (Jenny, Aria, Guy, Sonia, Ryan, Neerja, Prabhat), the key their models are encrypted
   with, and the

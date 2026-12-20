@@ -15,21 +15,29 @@ class NaturalVoiceInstrumentation : Instrumentation() {
     private var settingsOnly = false
     private var scrollingOnly = false
     private var oneCoreOnly = false
+    private var fliteOnly = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         previewOnly = arguments?.getString("previewOnly") == "true"
         settingsOnly = arguments?.getString("settingsOnly") == "true"
         scrollingOnly = arguments?.getString("scrollingOnly") == "true"
         oneCoreOnly = arguments?.getString("oneCoreOnly") == "true"
+        fliteOnly = arguments?.getString("fliteOnly") == "true"
         start()
     }
 
     override fun onStart() {
         val results = Bundle()
         try {
+            if (fliteOnly) {
+                FliteChecks(this).run()
+                results.putString("stream", "Flite: kal16 produced PCM, rate shortened speech, cancellation and recovery passed.\n")
+                finish(Activity.RESULT_OK, results)
+                return
+            }
             if (oneCoreOnly) {
                 OneCoreChecks(this).run()
-                results.putString("stream", "OneCore: all thirteen voices produced PCM; Eva cancellation and recovery passed.\n")
+                results.putString("stream", "OneCore and Speech Platform: all sixteen voices produced PCM; Eva cancellation and recovery passed.\n")
                 finish(Activity.RESULT_OK, results)
                 return
             }

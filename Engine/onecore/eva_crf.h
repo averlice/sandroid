@@ -32,12 +32,17 @@ long eva_crf_selfcheck(const EvaCrf *m, long *count);
 
 /* ---- the three taggers, applied to a zf2 sentence (Z2Sent, see zf2_int.h) ---- */
 typedef struct {
-    EvaCrf *br2, *ton, *acl;
+    EvaCrf *br2, *br3, *ton, *acl;
     int verbose;           /* print the per-word labels to stderr (not in CV_NO_DEBUG_ENV builds) */
     int off;               /* debug: models off, the rules decide (A/B) */
 } EvaProsody;
 /* stage 1 = after the break rules, 2 = after the boundary-tone rules, 3 = after the pitch-accent rules */
 void eva_prosody_hook(void *ctx, void *z2sent, int stage);
+
+/* Microsoft Speech Platform 11 prosody models (ZiraPro: BR2, BR3, TON). */
+typedef struct MspProsody MspProsody;
+MspProsody *msp_prosody_open(const char *vp, void *vf, char *err, int errlen);
+void msp_prosody_close(MspProsody *p);
 
 #ifdef __cplusplus
 }

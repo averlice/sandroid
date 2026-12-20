@@ -12,6 +12,7 @@ internal object NativeEngine {
     init { System.loadLibrary("sandroid") }
 
     fun open(context: Context, dataRoot: File, voice: VoiceDef): Long {
+        if (voice.engine == Engine.FLITE && !BuildConfig.INCLUDE_FLITE) return 0L
         // The neural voices are not sampled data: they run on Microsoft's embedded Speech
         // SDK, which is dlopen'ed from the app's native library folder and reads the voice
         // from a work folder of links built on the first utterance.
@@ -23,8 +24,10 @@ internal object NativeEngine {
                 voice.dataName
             )
         }
+        // Speech Platform 11 voices run on the same native OneCore backend.
+        val nativeEngine = if (voice.engine == Engine.SPEECHPLATFORM) Engine.ONECORE else voice.engine
         return nativeOpen(
-            voice.engine.ordinal, File(dataRoot, VoiceAssets.folderFor(voice.engine)).absolutePath,
+            nativeEngine.ordinal, File(dataRoot, VoiceAssets.folderFor(voice.engine)).absolutePath,
             voice.dataName, voice.effect, voice.emotion, voice.pitch
         )
     }

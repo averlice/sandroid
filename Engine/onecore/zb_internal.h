@@ -77,7 +77,7 @@ struct ZbVoice {
     int isint;                     /* APM header flag B (file 0x24) */
     int rate, bits, shift;
     int nfeat;                     /* APM features */
-    int featcol[64];               /* APM feature index -> ZB_F_* */
+    int featcol[96];               /* APM feature index -> ZB_F_* */
     int nq;
     ZbQuestion *q;
     int nmodel;
